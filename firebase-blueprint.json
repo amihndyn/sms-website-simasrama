@@ -1,0 +1,430 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Profil akun pengguna dan peran akses (RBAC) di SIMAS Pesantren",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "mudir", "pengurus", "ketua_kamar", "santri", "orang_tua"]
+        },
+        "isActive": { "type": "boolean" },
+        "mustChangePassword": { "type": "boolean" },
+        "phone": { "type": "string", "maxLength": 32 },
+        "assignedDormId": { "type": "string", "maxLength": 128 },
+        "assignedRoomId": { "type": "string", "maxLength": 128 },
+        "linkedStudentIds": { "type": "array", "description": "Maks 10 ID santri terhubung" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "role", "isActive", "createdAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data induk santri penghuni asrama",
+      "type": "object",
+      "properties": {
+        "nis": { "type": "string", "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-\\.]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "gender": { "type": "string", "enum": ["putra", "putri"] },
+        "birthPlaceDate": { "type": "string", "maxLength": 120 },
+        "className": { "type": "string", "maxLength": 60 },
+        "entryYear": { "type": "number" },
+        "parentName": { "type": "string", "maxLength": 120 },
+        "parentPhone": { "type": "string", "maxLength": 32 },
+        "emergencyContact": { "type": "string", "maxLength": 64 },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "dormName": { "type": "string", "maxLength": 120 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "roomLabel": { "type": "string", "maxLength": 80 },
+        "bedId": { "type": "string", "maxLength": 128 },
+        "bedCode": { "type": "string", "maxLength": 40 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["aktif", "izin", "sakit", "arsip"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nis", "fullName", "gender", "className", "entryYear", "status", "createdAt"]
+    },
+    "Dormitory": {
+      "title": "Dormitory",
+      "description": "Data kompleks / asrama",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 120 },
+        "gender": { "type": "string", "enum": ["putra", "putri"] },
+        "mudirName": { "type": "string", "maxLength": 120 },
+        "capacity": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "gender", "capacity", "createdAt"]
+    },
+    "Building": {
+      "title": "Building",
+      "description": "Gedung asrama di dalam kompleks",
+      "type": "object",
+      "properties": {
+        "dormId": { "type": "string", "maxLength": 128 },
+        "code": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 120 },
+        "floorsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dormId", "code", "name", "floorsCount", "createdAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Kamar asrama dan penanggung jawab",
+      "type": "object",
+      "properties": {
+        "dormId": { "type": "string", "maxLength": 128 },
+        "dormName": { "type": "string", "maxLength": 120 },
+        "buildingId": { "type": "string", "maxLength": 128 },
+        "buildingName": { "type": "string", "maxLength": 120 },
+        "floorNumber": { "type": "number" },
+        "roomNumber": { "type": "string", "maxLength": 40 },
+        "capacity": { "type": "number" },
+        "occupiedCount": { "type": "number" },
+        "leaderId": { "type": "string", "maxLength": 128 },
+        "leaderName": { "type": "string", "maxLength": 120 },
+        "wardenId": { "type": "string", "maxLength": 128 },
+        "wardenName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dormId", "buildingId", "floorNumber", "roomNumber", "capacity", "occupiedCount", "createdAt"]
+    },
+    "Bed": {
+      "title": "Bed",
+      "description": "Unit tempat tidur di dalam kamar",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "maxLength": 128 },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "bedCode": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["kosong", "terisi", "perawatan"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "dormId", "bedCode", "status"]
+    },
+    "RoomAssignment": {
+      "title": "RoomAssignment",
+      "description": "Riwayat penempatan dan perpindahan kamar santri",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "roomLabel": { "type": "string", "maxLength": 80 },
+        "bedId": { "type": "string", "maxLength": 128 },
+        "bedCode": { "type": "string", "maxLength": 40 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["aktif", "pindah", "selesai"] },
+        "reason": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "roomId", "bedId", "startDate", "status", "createdAt"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Catatan absensi santri harian dan kegiatan",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 16 },
+        "sessionType": { "type": "string", "enum": ["pagi", "malam", "kegiatan", "khusus"] },
+        "status": {
+          "type": "string",
+          "enum": ["hadir", "tidak_hadir", "izin", "sakit", "terlambat", "belum_kembali"]
+        },
+        "notes": { "type": "string", "maxLength": 300 },
+        "recordedBy": { "type": "string", "maxLength": 128 },
+        "recordedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "date", "sessionType", "status", "recordedBy", "createdAt"]
+    },
+    "LeaveRequest": {
+      "title": "LeaveRequest",
+      "description": "Pengajuan perizinan keluar-masuk santri beserta token QR verifikasi",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentUserId": { "type": "string", "maxLength": 128 },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "leaveType": {
+          "type": "string",
+          "enum": ["pulang", "keluarga", "kesehatan", "pendidikan", "kegiatan_luar", "khusus"]
+        },
+        "reason": { "type": "string", "maxLength": 400 },
+        "destination": { "type": "string", "maxLength": 200 },
+        "destinationAddress": { "type": "string", "maxLength": 300 },
+        "outDate": { "type": "string", "maxLength": 16 },
+        "outTime": { "type": "string", "maxLength": 16 },
+        "returnDate": { "type": "string", "maxLength": 16 },
+        "returnTime": { "type": "string", "maxLength": 16 },
+        "escortName": { "type": "string", "maxLength": 120 },
+        "escortPhone": { "type": "string", "maxLength": 32 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "menunggu",
+            "disetujui",
+            "ditolak",
+            "sedang_keluar",
+            "sudah_kembali",
+            "terlambat_kembali",
+            "dibatalkan"
+          ]
+        },
+        "qrToken": { "type": "string", "maxLength": 128 },
+        "parentConfirmed": { "type": "boolean" },
+        "approvedByName": { "type": "string", "maxLength": 120 },
+        "checkOutAt": { "type": "string", "maxLength": 64 },
+        "checkInAt": { "type": "string", "maxLength": 64 },
+        "reviewNotes": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "leaveType", "reason", "destination", "outDate", "returnDate", "status", "createdBy", "createdAt"]
+    },
+    "ActivitySchedule": {
+      "title": "ActivitySchedule",
+      "description": "Jadwal kegiatan harian, mingguan, dan bulanan asrama",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "category": {
+          "type": "string",
+          "enum": ["pagi", "salat", "tilawah", "belajar", "kebersihan", "makan", "malam", "istirahat"]
+        },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "dormLabel": { "type": "string", "maxLength": 120 },
+        "dayPattern": { "type": "string", "maxLength": 80 },
+        "startTime": { "type": "string", "maxLength": 16 },
+        "endTime": { "type": "string", "maxLength": 16 },
+        "location": { "type": "string", "maxLength": 120 },
+        "picName": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "dayPattern", "startTime", "endTime", "createdAt"]
+    },
+    "CleaningRecord": {
+      "title": "CleaningRecord",
+      "description": "Jadwal piket dan inspeksi kebersihan kamar serta lingkungan",
+      "type": "object",
+      "properties": {
+        "dormId": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "roomLabel": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 16 },
+        "area": { "type": "string", "enum": ["kamar", "kamar_mandi", "lingkungan", "koridor"] },
+        "status": { "type": "string", "enum": ["selesai", "belum_selesai", "perlu_perbaikan"] },
+        "picName": { "type": "string", "maxLength": 120 },
+        "inspectorName": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "recordedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomLabel", "date", "area", "status", "recordedBy", "createdAt"]
+    },
+    "IncidentRecord": {
+      "title": "IncidentRecord",
+      "description": "Catatan kejadian, kedisiplinan, dan pembinaan santri (terbatas)",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "category": {
+          "type": "string",
+          "enum": ["keterlambatan", "ketidakhadiran", "tata_tertib", "konflik", "kerusakan", "khusus"]
+        },
+        "date": { "type": "string", "maxLength": 16 },
+        "location": { "type": "string", "maxLength": 120 },
+        "chronology": { "type": "string", "maxLength": 1200 },
+        "initialAction": { "type": "string", "maxLength": 400 },
+        "followUp": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["dilaporkan", "diproses", "pembinaan", "selesai"] },
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentName", "category", "date", "location", "chronology", "status", "reporterId", "createdAt"]
+    },
+    "CounselingRecord": {
+      "title": "CounselingRecord",
+      "description": "Catatan konseling dan pendampingan sensitif (khusus pembina, mudir, super admin)",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "counselorId": { "type": "string", "maxLength": 128 },
+        "counselorName": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 16 },
+        "topic": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "recommendation": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentName", "counselorId", "date", "topic", "notes", "createdAt"]
+    },
+    "FacilityAsset": {
+      "title": "FacilityAsset",
+      "description": "Inventaris dan fasilitas asrama",
+      "type": "object",
+      "properties": {
+        "assetCode": { "type": "string", "maxLength": 48 },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 80 },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "location": { "type": "string", "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "condition": { "type": "string", "enum": ["baik", "perlu_servis", "rusak"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assetCode", "name", "category", "location", "quantity", "condition", "createdAt"]
+    },
+    "MaintenanceReport": {
+      "title": "MaintenanceReport",
+      "description": "Laporan kerusakan dan pemeliharaan fasilitas",
+      "type": "object",
+      "properties": {
+        "assetName": { "type": "string", "maxLength": 120 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "roomLabel": { "type": "string", "maxLength": 120 },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 600 },
+        "priority": { "type": "string", "enum": ["rendah", "sedang", "tinggi"] },
+        "status": { "type": "string", "enum": ["baru", "dijadwalkan", "dikerjakan", "selesai"] },
+        "resolutionNotes": { "type": "string", "maxLength": 400 },
+        "reportedBy": { "type": "string", "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assetName", "roomLabel", "description", "priority", "status", "reportedBy", "createdAt"]
+    },
+    "InventoryTransaction": {
+      "title": "InventoryTransaction",
+      "description": "Mutasi stok barang masuk dan keluar",
+      "type": "object",
+      "properties": {
+        "assetId": { "type": "string", "maxLength": 128 },
+        "assetName": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["masuk", "keluar"] },
+        "quantity": { "type": "number" },
+        "date": { "type": "string", "maxLength": 16 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "recordedBy": { "type": "string", "maxLength": 128 },
+        "recordedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assetId", "assetName", "type", "quantity", "date", "recordedBy", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Pengumuman resmi asrama",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 180 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "targetRole": { "type": "string", "maxLength": 40 },
+        "dormId": { "type": "string", "maxLength": 128 },
+        "isPinned": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "targetRole", "authorId", "authorName", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Notifikasi internal pengguna",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "enum": ["izin", "absensi", "pengumuman", "kerusakan", "sistem"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "isRead", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Riwayat audit tindakan administratif",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "targetType", "summary", "createdAt"]
+    },
+    "SystemSetting": {
+      "title": "SystemSetting",
+      "description": "Konfigurasi operasional pesantren",
+      "type": "object",
+      "properties": {
+        "institutionName": { "type": "string", "maxLength": 160 },
+        "academicYear": { "type": "string", "maxLength": 32 },
+        "attendanceMorningCutoff": { "type": "string", "maxLength": 16 },
+        "attendanceNightCutoff": { "type": "string", "maxLength": 16 },
+        "leaveAutoNotifyParent": { "type": "boolean" },
+        "officialContactPhone": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["institutionName", "academicYear"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "Akun pengguna dan peran" },
+    "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Master data santri" },
+    "/dormitories/{dormId}": { "schema": { "$ref": "#/entities/Dormitory" }, "description": "Data kompleks asrama" },
+    "/buildings/{buildingId}": { "schema": { "$ref": "#/entities/Building" }, "description": "Data gedung asrama" },
+    "/rooms/{roomId}": { "schema": { "$ref": "#/entities/Room" }, "description": "Data kamar asrama" },
+    "/beds/{bedId}": { "schema": { "$ref": "#/entities/Bed" }, "description": "Data tempat tidur kamar" },
+    "/room_assignments/{assignmentId}": { "schema": { "$ref": "#/entities/RoomAssignment" }, "description": "Riwayat penempatan santri" },
+    "/attendances/{attendanceId}": { "schema": { "$ref": "#/entities/Attendance" }, "description": "Catatan absensi" },
+    "/leave_requests/{leaveId}": { "schema": { "$ref": "#/entities/LeaveRequest" }, "description": "Perizinan keluar-masuk" },
+    "/activity_schedules/{scheduleId}": { "schema": { "$ref": "#/entities/ActivitySchedule" }, "description": "Jadwal kegiatan" },
+    "/cleaning_records/{recordId}": { "schema": { "$ref": "#/entities/CleaningRecord" }, "description": "Catatan kebersihan dan piket" },
+    "/incident_records/{incidentId}": { "schema": { "$ref": "#/entities/IncidentRecord" }, "description": "Kejadian dan pembinaan" },
+    "/counseling_records/{counselingId}": { "schema": { "$ref": "#/entities/CounselingRecord" }, "description": "Catatan konseling terbatas" },
+    "/facility_assets/{assetId}": { "schema": { "$ref": "#/entities/FacilityAsset" }, "description": "Inventaris fasilitas" },
+    "/maintenance_reports/{reportId}": { "schema": { "$ref": "#/entities/MaintenanceReport" }, "description": "Laporan kerusakan" },
+    "/inventory_transactions/{txId}": { "schema": { "$ref": "#/entities/InventoryTransaction" }, "description": "Mutasi stok inventaris" },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Pengumuman asrama" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "Notifikasi pengguna" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Audit log administratif" },
+    "/system_settings/{settingId}": { "schema": { "$ref": "#/entities/SystemSetting" }, "description": "Pengaturan sistem" }
+  }
+}

@@ -1,0 +1,538 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return hasUserDoc() && currentUser().isActive == true;
+    }
+
+    // Bootstrapped admin strictly checks email_verified == true to prevent spoofing
+    function isBootstrapAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'amihndyn@gmail.com';
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapAdmin() || (isActiveUser() && currentUser().role == 'super_admin');
+    }
+
+    function isMudir() {
+      return isSuperAdmin() || (isActiveUser() && currentUser().role == 'mudir');
+    }
+
+    function isPengurus() {
+      return isMudir() || (isActiveUser() && currentUser().role == 'pengurus');
+    }
+
+    function isKetuaKamar() {
+      return isPengurus() || (isActiveUser() && currentUser().role == 'ketua_kamar');
+    }
+
+    function isParentLinkedTo(studentId) {
+      return isActiveUser()
+        && currentUser().role == 'orang_tua'
+        && 'linkedStudentIds' in currentUser()
+        && currentUser().linkedStudentIds is list
+        && currentUser().linkedStudentIds.size() <= 10
+        && studentId in currentUser().linkedStudentIds;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(d) {
+      return d.uid is string && d.uid.size() > 0 && d.uid.size() <= 128
+        && d.email is string && d.email.size() > 3 && d.email.size() <= 160
+        && d.fullName is string && d.fullName.size() > 0 && d.fullName.size() <= 120
+        && d.role in ['super_admin', 'mudir', 'pengurus', 'ketua_kamar', 'santri', 'orang_tua']
+        && d.isActive is bool
+        && isOptionalString(d, 'phone', 32)
+        && isOptionalString(d, 'assignedDormId', 128)
+        && isOptionalString(d, 'assignedRoomId', 128)
+        && (!('mustChangePassword' in d) || d.mustChangePassword is bool)
+        && (!('linkedStudentIds' in d) || (d.linkedStudentIds is list && d.linkedStudentIds.size() <= 10));
+    }
+
+    function isValidStudent(d) {
+      return d.nis is string && d.nis.size() > 0 && d.nis.size() <= 40
+        && d.fullName is string && d.fullName.size() > 0 && d.fullName.size() <= 120
+        && d.gender in ['putra', 'putri']
+        && d.className is string && d.className.size() > 0 && d.className.size() <= 60
+        && d.entryYear is number && d.entryYear >= 1990 && d.entryYear <= 2100
+        && d.status in ['aktif', 'izin', 'sakit', 'arsip']
+        && isOptionalString(d, 'birthPlaceDate', 120)
+        && isOptionalString(d, 'parentName', 120)
+        && isOptionalString(d, 'parentPhone', 32)
+        && isOptionalString(d, 'emergencyContact', 64)
+        && isOptionalString(d, 'dormId', 128)
+        && isOptionalString(d, 'dormName', 120)
+        && isOptionalString(d, 'roomId', 128)
+        && isOptionalString(d, 'roomLabel', 80)
+        && isOptionalString(d, 'bedId', 128)
+        && isOptionalString(d, 'bedCode', 40)
+        && isOptionalString(d, 'userId', 128);
+    }
+
+    function isValidDormitory(d) {
+      return d.code is string && d.code.size() > 0 && d.code.size() <= 32
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.gender in ['putra', 'putri']
+        && d.capacity is number && d.capacity >= 0 && d.capacity <= 5000
+        && isOptionalString(d, 'mudirName', 120)
+        && isOptionalString(d, 'description', 400);
+    }
+
+    function isValidBuilding(d) {
+      return d.dormId is string && d.dormId.size() > 0 && d.dormId.size() <= 128
+        && d.code is string && d.code.size() > 0 && d.code.size() <= 32
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.floorsCount is number && d.floorsCount >= 1 && d.floorsCount <= 20;
+    }
+
+    function isValidRoom(d) {
+      return d.dormId is string && d.dormId.size() > 0 && d.dormId.size() <= 128
+        && d.buildingId is string && d.buildingId.size() > 0 && d.buildingId.size() <= 128
+        && d.floorNumber is number && d.floorNumber >= 1 && d.floorNumber <= 20
+        && d.roomNumber is string && d.roomNumber.size() > 0 && d.roomNumber.size() <= 40
+        && d.capacity is number && d.capacity >= 1 && d.capacity <= 100
+        && d.occupiedCount is number && d.occupiedCount >= 0 && d.occupiedCount <= d.capacity
+        && isOptionalString(d, 'dormName', 120)
+        && isOptionalString(d, 'buildingName', 120)
+        && isOptionalString(d, 'leaderId', 128)
+        && isOptionalString(d, 'leaderName', 120)
+        && isOptionalString(d, 'wardenId', 128)
+        && isOptionalString(d, 'wardenName', 120);
+    }
+
+    function isValidBed(d) {
+      return d.roomId is string && d.roomId.size() > 0 && d.roomId.size() <= 128
+        && d.dormId is string && d.dormId.size() > 0 && d.dormId.size() <= 128
+        && d.bedCode is string && d.bedCode.size() > 0 && d.bedCode.size() <= 40
+        && d.status in ['kosong', 'terisi', 'perawatan']
+        && isOptionalString(d, 'studentId', 128)
+        && isOptionalString(d, 'studentName', 120);
+    }
+
+    function isValidRoomAssignment(d) {
+      return d.studentId is string && d.studentId.size() > 0 && d.studentId.size() <= 128
+        && d.studentName is string && d.studentName.size() > 0 && d.studentName.size() <= 120
+        && d.roomId is string && d.roomId.size() > 0 && d.roomId.size() <= 128
+        && d.bedId is string && d.bedId.size() > 0 && d.bedId.size() <= 128
+        && d.startDate is string && d.startDate.size() > 0 && d.startDate.size() <= 32
+        && d.status in ['aktif', 'pindah', 'selesai']
+        && isOptionalString(d, 'dormId', 128)
+        && isOptionalString(d, 'roomLabel', 80)
+        && isOptionalString(d, 'bedCode', 40)
+        && isOptionalString(d, 'endDate', 32)
+        && isOptionalString(d, 'reason', 300)
+        && isOptionalString(d, 'createdBy', 128);
+    }
+
+    function isValidAttendance(d) {
+      return d.studentId is string && d.studentId.size() > 0 && d.studentId.size() <= 128
+        && d.studentName is string && d.studentName.size() > 0 && d.studentName.size() <= 120
+        && d.date is string && d.date.size() > 0 && d.date.size() <= 16
+        && d.sessionType in ['pagi', 'malam', 'kegiatan', 'khusus']
+        && d.status in ['hadir', 'tidak_hadir', 'izin', 'sakit', 'terlambat', 'belum_kembali']
+        && d.recordedBy is string && d.recordedBy.size() > 0 && d.recordedBy.size() <= 128
+        && isOptionalString(d, 'dormId', 128)
+        && isOptionalString(d, 'roomId', 128)
+        && isOptionalString(d, 'notes', 300)
+        && isOptionalString(d, 'recordedByName', 120);
+    }
+
+    function isValidLeaveRequest(d) {
+      return d.studentId is string && d.studentId.size() > 0 && d.studentId.size() <= 128
+        && d.studentName is string && d.studentName.size() > 0 && d.studentName.size() <= 120
+        && d.leaveType in ['pulang', 'keluarga', 'kesehatan', 'pendidikan', 'kegiatan_luar', 'khusus']
+        && d.reason is string && d.reason.size() > 0 && d.reason.size() <= 400
+        && d.destination is string && d.destination.size() > 0 && d.destination.size() <= 200
+        && d.outDate is string && d.outDate.size() > 0 && d.outDate.size() <= 16
+        && d.returnDate is string && d.returnDate.size() > 0 && d.returnDate.size() <= 16
+        && d.status in ['draft', 'menunggu', 'disetujui', 'ditolak', 'sedang_keluar', 'sudah_kembali', 'terlambat_kembali', 'dibatalkan']
+        && d.createdBy is string && d.createdBy.size() > 0 && d.createdBy.size() <= 128
+        && isOptionalString(d, 'studentUserId', 128)
+        && isOptionalString(d, 'dormId', 128)
+        && isOptionalString(d, 'roomId', 128)
+        && isOptionalString(d, 'destinationAddress', 300)
+        && isOptionalString(d, 'outTime', 16)
+        && isOptionalString(d, 'returnTime', 16)
+        && isOptionalString(d, 'escortName', 120)
+        && isOptionalString(d, 'escortPhone', 32)
+        && isOptionalString(d, 'qrToken', 128)
+        && isOptionalString(d, 'approvedByName', 120)
+        && isOptionalString(d, 'checkOutAt', 64)
+        && isOptionalString(d, 'checkInAt', 64)
+        && isOptionalString(d, 'reviewNotes', 300)
+        && (!('parentConfirmed' in d) || d.parentConfirmed is bool);
+    }
+
+    function isValidActivitySchedule(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 160
+        && d.category in ['pagi', 'salat', 'tilawah', 'belajar', 'kebersihan', 'makan', 'malam', 'istirahat']
+        && d.dayPattern is string && d.dayPattern.size() > 0 && d.dayPattern.size() <= 80
+        && d.startTime is string && d.startTime.size() > 0 && d.startTime.size() <= 16
+        && d.endTime is string && d.endTime.size() > 0 && d.endTime.size() <= 16
+        && isOptionalString(d, 'dormId', 128)
+        && isOptionalString(d, 'dormLabel', 120)
+        && isOptionalString(d, 'location', 120)
+        && isOptionalString(d, 'picName', 120)
+        && isOptionalString(d, 'notes', 300);
+    }
+
+    function isValidCleaningRecord(d) {
+      return d.roomLabel is string && d.roomLabel.size() > 0 && d.roomLabel.size() <= 120
+        && d.date is string && d.date.size() > 0 && d.date.size() <= 16
+        && d.area in ['kamar', 'kamar_mandi', 'lingkungan', 'koridor']
+        && d.status in ['selesai', 'belum_selesai', 'perlu_perbaikan']
+        && d.recordedBy is string && d.recordedBy.size() > 0 && d.recordedBy.size() <= 128
+        && isOptionalString(d, 'dormId', 128)
+        && isOptionalString(d, 'roomId', 128)
+        && isOptionalString(d, 'picName', 120)
+        && isOptionalString(d, 'inspectorName', 120)
+        && isOptionalString(d, 'notes', 400);
+    }
+
+    function isValidIncidentRecord(d) {
+      return d.studentName is string && d.studentName.size() > 0 && d.studentName.size() <= 120
+        && d.category in ['keterlambatan', 'ketidakhadiran', 'tata_tertib', 'konflik', 'kerusakan', 'khusus']
+        && d.date is string && d.date.size() > 0 && d.date.size() <= 16
+        && d.location is string && d.location.size() > 0 && d.location.size() <= 120
+        && d.chronology is string && d.chronology.size() > 0 && d.chronology.size() <= 1200
+        && d.status in ['dilaporkan', 'diproses', 'pembinaan', 'selesai']
+        && d.reporterId is string && d.reporterId.size() > 0 && d.reporterId.size() <= 128
+        && isOptionalString(d, 'studentId', 128)
+        && isOptionalString(d, 'dormId', 128)
+        && isOptionalString(d, 'roomId', 128)
+        && isOptionalString(d, 'initialAction', 400)
+        && isOptionalString(d, 'followUp', 600)
+        && isOptionalString(d, 'reporterName', 120);
+    }
+
+    function isValidCounselingRecord(d) {
+      return d.studentName is string && d.studentName.size() > 0 && d.studentName.size() <= 120
+        && d.counselorId is string && d.counselorId.size() > 0 && d.counselorId.size() <= 128
+        && d.date is string && d.date.size() > 0 && d.date.size() <= 16
+        && d.topic is string && d.topic.size() > 0 && d.topic.size() <= 160
+        && d.notes is string && d.notes.size() > 0 && d.notes.size() <= 1500
+        && isOptionalString(d, 'studentId', 128)
+        && isOptionalString(d, 'counselorName', 120)
+        && isOptionalString(d, 'recommendation', 800);
+    }
+
+    function isValidFacilityAsset(d) {
+      return d.assetCode is string && d.assetCode.size() > 0 && d.assetCode.size() <= 48
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.category is string && d.category.size() > 0 && d.category.size() <= 80
+        && d.location is string && d.location.size() > 0 && d.location.size() <= 120
+        && d.quantity is number && d.quantity >= 0 && d.quantity <= 100000
+        && d.condition in ['baik', 'perlu_servis', 'rusak']
+        && isOptionalString(d, 'dormId', 128)
+        && isOptionalString(d, 'roomId', 128)
+        && isOptionalString(d, 'notes', 300);
+    }
+
+    function isValidMaintenanceReport(d) {
+      return d.assetName is string && d.assetName.size() > 0 && d.assetName.size() <= 120
+        && d.roomLabel is string && d.roomLabel.size() > 0 && d.roomLabel.size() <= 120
+        && d.description is string && d.description.size() > 0 && d.description.size() <= 600
+        && d.priority in ['rendah', 'sedang', 'tinggi']
+        && d.status in ['baru', 'dijadwalkan', 'dikerjakan', 'selesai']
+        && d.reportedBy is string && d.reportedBy.size() > 0 && d.reportedBy.size() <= 128
+        && isOptionalString(d, 'roomId', 128)
+        && isOptionalString(d, 'dormId', 128)
+        && isOptionalString(d, 'resolutionNotes', 400)
+        && isOptionalString(d, 'reporterName', 120);
+    }
+
+    function isValidInventoryTx(d) {
+      return d.assetId is string && d.assetId.size() > 0 && d.assetId.size() <= 128
+        && d.assetName is string && d.assetName.size() > 0 && d.assetName.size() <= 120
+        && d.type in ['masuk', 'keluar']
+        && d.quantity is number && d.quantity > 0 && d.quantity <= 100000
+        && d.date is string && d.date.size() > 0 && d.date.size() <= 16
+        && d.recordedBy is string && d.recordedBy.size() > 0 && d.recordedBy.size() <= 128
+        && isOptionalString(d, 'notes', 300)
+        && isOptionalString(d, 'recordedByName', 120);
+    }
+
+    function isValidAnnouncement(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 180
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 2000
+        && d.targetRole is string && d.targetRole.size() > 0 && d.targetRole.size() <= 40
+        && d.authorId is string && d.authorId.size() > 0 && d.authorId.size() <= 128
+        && d.authorName is string && d.authorName.size() > 0 && d.authorName.size() <= 120
+        && isOptionalString(d, 'dormId', 128)
+        && (!('isPinned' in d) || d.isPinned is bool);
+    }
+
+    function isValidNotification(d) {
+      return d.userId is string && d.userId.size() > 0 && d.userId.size() <= 128
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 160
+        && d.message is string && d.message.size() > 0 && d.message.size() <= 500
+        && d.type in ['izin', 'absensi', 'pengumuman', 'kerusakan', 'sistem']
+        && d.isRead is bool;
+    }
+
+    function isValidAuditLog(d) {
+      return d.actorId is string && d.actorId.size() > 0 && d.actorId.size() <= 128
+        && d.action is string && d.action.size() > 0 && d.action.size() <= 80
+        && d.targetType is string && d.targetType.size() > 0 && d.targetType.size() <= 80
+        && d.summary is string && d.summary.size() > 0 && d.summary.size() <= 400
+        && isOptionalString(d, 'actorName', 120)
+        && isOptionalString(d, 'actorRole', 40)
+        && isOptionalString(d, 'targetId', 128);
+    }
+
+    function isValidSystemSetting(d) {
+      return d.institutionName is string && d.institutionName.size() > 0 && d.institutionName.size() <= 160
+        && d.academicYear is string && d.academicYear.size() > 0 && d.academicYear.size() <= 32
+        && isOptionalString(d, 'attendanceMorningCutoff', 16)
+        && isOptionalString(d, 'attendanceNightCutoff', 16)
+        && isOptionalString(d, 'officialContactPhone', 40)
+        && (!('leaveAutoNotifyParent' in d) || d.leaveAutoNotifyParent is bool);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (PII isolated to owner or staff; role escalation strictly blocked)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isPengurus());
+      allow list: if isPengurus();
+      allow create: if isValidId(userId) && isSignedIn() && isValidUserAccount(incoming())
+        && incoming().uid == userId
+        && (
+          isSuperAdmin()
+          || (isBootstrapAdmin() && request.auth.uid == userId && incoming().role == 'super_admin')
+          || (request.auth.uid == userId && incoming().role == 'santri' && incoming().isActive == true)
+        );
+      allow update: if isValidId(userId) && isSignedIn() && isValidUserAccount(incoming())
+        && (
+          isSuperAdmin()
+          || (
+            request.auth.uid == userId
+            && incoming().uid == existing().uid
+            && incoming().role == existing().role
+            && incoming().isActive == existing().isActive
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'mustChangePassword', 'lastLoginAt', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    // 2. Students
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && (
+        isPengurus()
+        || (isActiveUser() && currentUser().role == 'ketua_kamar' && existing().roomId == currentUser().assignedRoomId)
+        || (isActiveUser() && existing().userId == request.auth.uid)
+        || isParentLinkedTo(studentId)
+      );
+      allow list: if isPengurus()
+        || (isActiveUser() && currentUser().role == 'ketua_kamar' && resource.data.roomId == currentUser().assignedRoomId)
+        || (isActiveUser() && resource.data.userId == request.auth.uid)
+        || (isActiveUser() && currentUser().role == 'orang_tua' && 'linkedStudentIds' in currentUser() && resource.id in currentUser().linkedStudentIds);
+      allow create: if isValidId(studentId) && isPengurus() && isValidStudent(incoming());
+      allow update: if isValidId(studentId) && isPengurus() && isValidStudent(incoming());
+      allow delete: if isValidId(studentId) && isSuperAdmin();
+    }
+
+    // 3. Dormitories, Buildings, Rooms, Beds, Assignments
+    match /dormitories/{dormId} {
+      allow get: if isValidId(dormId) && isActiveUser();
+      allow list: if isActiveUser() || isBootstrapAdmin();
+      allow create, update: if isValidId(dormId) && isSuperAdmin() && isValidDormitory(incoming());
+      allow delete: if isValidId(dormId) && isSuperAdmin();
+    }
+
+    match /buildings/{buildingId} {
+      allow get: if isValidId(buildingId) && isActiveUser();
+      allow list: if isActiveUser() || isBootstrapAdmin();
+      allow create, update: if isValidId(buildingId) && isSuperAdmin() && isValidBuilding(incoming());
+      allow delete: if isValidId(buildingId) && isSuperAdmin();
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isValidId(roomId) && isActiveUser();
+      allow list: if isActiveUser() || isBootstrapAdmin();
+      allow create, update: if isValidId(roomId) && isPengurus() && isValidRoom(incoming());
+      allow delete: if isValidId(roomId) && isSuperAdmin();
+    }
+
+    match /beds/{bedId} {
+      allow get: if isValidId(bedId) && isActiveUser();
+      allow list: if isActiveUser() || isBootstrapAdmin();
+      allow create, update: if isValidId(bedId) && isPengurus() && isValidBed(incoming());
+      allow delete: if isValidId(bedId) && isSuperAdmin();
+    }
+
+    match /room_assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && (isPengurus() || (isActiveUser() && isParentLinkedTo(existing().studentId)));
+      allow list: if isPengurus();
+      allow create, update: if isValidId(assignmentId) && isPengurus() && isValidRoomAssignment(incoming());
+      allow delete: if isValidId(assignmentId) && isSuperAdmin();
+    }
+
+    // 4. Attendances
+    match /attendances/{attendanceId} {
+      allow get: if isValidId(attendanceId) && (isKetuaKamar() || isParentLinkedTo(existing().studentId));
+      allow list: if isKetuaKamar() || (isActiveUser() && resource.data.recordedBy == request.auth.uid);
+      allow create: if isValidId(attendanceId) && isKetuaKamar() && isValidAttendance(incoming()) && incoming().recordedBy == request.auth.uid;
+      allow update: if isValidId(attendanceId) && isPengurus() && isValidAttendance(incoming());
+      allow delete: if isValidId(attendanceId) && isSuperAdmin();
+    }
+
+    // 5. Leave Requests
+    match /leave_requests/{leaveId} {
+      allow get: if isValidId(leaveId) && (
+        isPengurus()
+        || (isActiveUser() && existing().createdBy == request.auth.uid)
+        || (isActiveUser() && existing().studentUserId == request.auth.uid)
+        || isParentLinkedTo(existing().studentId)
+      );
+      allow list: if isPengurus()
+        || (isActiveUser() && resource.data.createdBy == request.auth.uid)
+        || (isActiveUser() && resource.data.studentUserId == request.auth.uid);
+      allow create: if isValidId(leaveId) && isActiveUser() && isValidLeaveRequest(incoming())
+        && incoming().createdBy == request.auth.uid
+        && (isPengurus() || incoming().status in ['draft', 'menunggu']);
+      allow update: if isValidId(leaveId) && isActiveUser() && isValidLeaveRequest(incoming()) && (
+        isPengurus()
+        || (
+          isParentLinkedTo(existing().studentId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['parentConfirmed', 'updatedAt'])
+        )
+        || (
+          existing().createdBy == request.auth.uid
+          && existing().status in ['draft', 'menunggu']
+          && incoming().status == 'dibatalkan'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(leaveId) && isSuperAdmin();
+    }
+
+    // 6. Activity Schedules & Cleaning
+    match /activity_schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && isActiveUser();
+      allow list: if isActiveUser() || isBootstrapAdmin();
+      allow create, update: if isValidId(scheduleId) && isPengurus() && isValidActivitySchedule(incoming());
+      allow delete: if isValidId(scheduleId) && isSuperAdmin();
+    }
+
+    match /cleaning_records/{recordId} {
+      allow get: if isValidId(recordId) && isActiveUser();
+      allow list: if isActiveUser() || isBootstrapAdmin();
+      allow create: if isValidId(recordId) && isKetuaKamar() && isValidCleaningRecord(incoming()) && incoming().recordedBy == request.auth.uid;
+      allow update: if isValidId(recordId) && isKetuaKamar() && isValidCleaningRecord(incoming());
+      allow delete: if isValidId(recordId) && isSuperAdmin();
+    }
+
+    // 7. Disciplinary & Incidents (Restricted — no public publishing)
+    match /incident_records/{incidentId} {
+      allow get: if isValidId(incidentId) && (isPengurus() || (isActiveUser() && existing().reporterId == request.auth.uid));
+      allow list: if isPengurus() || (isActiveUser() && resource.data.reporterId == request.auth.uid);
+      allow create: if isValidId(incidentId) && isKetuaKamar() && isValidIncidentRecord(incoming()) && incoming().reporterId == request.auth.uid;
+      allow update: if isValidId(incidentId) && isPengurus() && isValidIncidentRecord(incoming());
+      allow delete: if isValidId(incidentId) && isSuperAdmin();
+    }
+
+    // 8. Counseling Records (HIGHLY RESTRICTED — Staff/Pembina only)
+    match /counseling_records/{counselingId} {
+      allow get: if isValidId(counselingId) && isPengurus();
+      allow list: if isPengurus();
+      allow create: if isValidId(counselingId) && isPengurus() && isValidCounselingRecord(incoming()) && incoming().counselorId == request.auth.uid;
+      allow update: if isValidId(counselingId) && isPengurus() && isValidCounselingRecord(incoming());
+      allow delete: if isValidId(counselingId) && isSuperAdmin();
+    }
+
+    // 9. Facilities, Maintenance, Inventory
+    match /facility_assets/{assetId} {
+      allow get: if isValidId(assetId) && isActiveUser();
+      allow list: if isActiveUser() || isBootstrapAdmin();
+      allow create, update: if isValidId(assetId) && isPengurus() && isValidFacilityAsset(incoming());
+      allow delete: if isValidId(assetId) && isSuperAdmin();
+    }
+
+    match /maintenance_reports/{reportId} {
+      allow get: if isValidId(reportId) && (isPengurus() || (isActiveUser() && existing().reportedBy == request.auth.uid));
+      allow list: if isKetuaKamar() || (isActiveUser() && resource.data.reportedBy == request.auth.uid);
+      allow create: if isValidId(reportId) && isActiveUser() && isValidMaintenanceReport(incoming()) && incoming().reportedBy == request.auth.uid && incoming().status == 'baru';
+      allow update: if isValidId(reportId) && isPengurus() && isValidMaintenanceReport(incoming());
+      allow delete: if isValidId(reportId) && isSuperAdmin();
+    }
+
+    match /inventory_transactions/{txId} {
+      allow get: if isValidId(txId) && isPengurus();
+      allow list: if isPengurus();
+      allow create: if isValidId(txId) && isPengurus() && isValidInventoryTx(incoming()) && incoming().recordedBy == request.auth.uid;
+      allow update, delete: if isValidId(txId) && isSuperAdmin();
+    }
+
+    // 10. Announcements & Notifications
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isActiveUser();
+      allow list: if isActiveUser() || isBootstrapAdmin();
+      allow create, update: if isValidId(announcementId) && isPengurus() && isValidAnnouncement(incoming()) && incoming().authorId == request.auth.uid;
+      allow delete: if isValidId(announcementId) && isPengurus();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isActiveUser() && existing().userId == request.auth.uid;
+      allow list: if isActiveUser() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(notificationId) && isActiveUser() && isValidNotification(incoming());
+      allow update: if isValidId(notificationId) && isActiveUser() && existing().userId == request.auth.uid
+        && isValidNotification(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isValidId(notificationId) && isActiveUser() && existing().userId == request.auth.uid;
+    }
+
+    // 11. Audit Logs & System Settings
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isMudir();
+      allow list: if isMudir();
+      allow create: if isValidId(logId) && isActiveUser() && isValidAuditLog(incoming()) && incoming().actorId == request.auth.uid;
+      allow update, delete: if false; // Immutable audit trail
+    }
+
+    match /system_settings/{settingId} {
+      allow get: if isValidId(settingId) && (isActiveUser() || isBootstrapAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(settingId) && isSuperAdmin() && isValidSystemSetting(incoming());
+      allow delete: if false;
+    }
+  }
+}

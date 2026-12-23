@@ -1,0 +1,6 @@
+{
+  "name": "SIMAS Pesantren",
+  "description": "Sistem Informasi Manajemen Asrama Pesantren terintegrasi untuk pendataan santri, gedung dan kamar, absensi, perizinan, kegiatan, pembinaan, fasilitas, dan pelaporan berbasis peran.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

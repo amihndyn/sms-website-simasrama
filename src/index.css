@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme {
+  --color-simas-navy: #243b64;
+  --color-simas-navy-dark: #1b2d4e;
+  --color-simas-navy-soft: #e8edf5;
+  --color-simas-cream: #f5f0e6;
+  --color-simas-cream-dark: #ebe3d3;
+  --color-simas-gold: #c6a66b;
+  --color-simas-gold-dark: #947439;
+  --color-simas-charcoal: #30343b;
+  --color-simas-muted: #616773;
+  --color-simas-gray: #f2f3f5;
+  --color-simas-border: #dfe2e8;
+  --color-simas-white: #ffffff;
+  --color-simas-ochre: #9a5813;
+  --color-simas-crimson: #991b1b;
+
+  --font-display: "Montserrat", system-ui, -apple-system, sans-serif;
+  --font-body: "Poppins", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    color: var(--color-simas-charcoal);
+    background-color: var(--color-simas-gray);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  /* Tabular numerals for aligned KPIs, dates, and financial/inventory data */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Subtle accessible focus rings strictly matching Navy/Gold palette */
+  :focus-visible {
+    outline: 2px solid #c6a66b;
+    outline-offset: 2px;
+  }
+
+  /* Clean custom scrollbar without bright colors */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #f2f3f5;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #c5cad3;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #243b64;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
